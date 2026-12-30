@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
+      - 'VERSION'
       - '.github/workflows/sync-release.yml'
   workflow_dispatch:
 
@@ -15,7 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Import source snapshot
+      - name: Check existing source
+        id: src
+        run: |
+          if [ -f build/p1.js ] && [ -f build/p31a.js ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "have=0" >> "$GITHUB_OUTPUT"; fi
+      - name: Import source snapshot (only when repo has no source yet)
+        if: steps.src.outputs.have == '0'
         env:
           SNAPSHOT_URL: https://aka.doubaocdn.com/s/XeoydrQdhh
         run: |
@@ -42,7 +48,7 @@ jobs:
           cp README.md LICENSE CHANGELOG.md out/
           (cd out && zip -rq "../escape-union-city-${VERSION}.zip" .)
           ls -la "escape-union-city-${VERSION}.zip"
-      - name: Create GitHub Release
+      - name: Create / update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
