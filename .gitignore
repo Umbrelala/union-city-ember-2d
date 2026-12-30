@@ -1,0 +1,12 @@
+# 构建产物
+index.html
+dist/
+out/
+
+# 本地备份 / 临时文件
+*.bak
+_all.js
+_check*.js
+patch*.py
+*.log
+.DS_Store
