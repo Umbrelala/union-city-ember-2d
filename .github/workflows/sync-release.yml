@@ -1,0 +1,56 @@
+name: Sync & Release
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/sync-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import source snapshot
+        env:
+          SNAPSHOT_URL: https://aka.doubaocdn.com/s/XeoydrQdhh
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/source.zip "$SNAPSHOT_URL"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          cd /tmp/src && unzip -oq /tmp/source.zip
+          rsync -a --exclude '.github/' /tmp/src/ "$GITHUB_WORKSPACE/"
+      - name: Commit source
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "source unchanged"; else git commit -m "chore: sync source snapshot [skip ci]"; git push origin HEAD:main; fi
+      - name: Build single-file HTML
+        run: bash build/build.sh
+      - name: Package release asset
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d ' \r\n' < VERSION)"
+          rm -rf out && mkdir -p out
+          cp index.html out/index.html
+          cp README.md LICENSE CHANGELOG.md out/
+          (cd out && zip -rq "../escape-union-city-${VERSION}.zip" .)
+          ls -la "escape-union-city-${VERSION}.zip"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d ' \r\n' < VERSION)"
+          ASSET="escape-union-city-${VERSION}.zip"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" "$ASSET" --clobber
+          else
+            gh release create "$VERSION" "$ASSET" --title "逃出生天：丧尸余烬 ${VERSION}" --notes-file CHANGELOG.md --target "$(git rev-parse HEAD)"
+          fi
