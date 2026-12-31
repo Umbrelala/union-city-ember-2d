@@ -16,27 +16,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check existing source
-        id: src
-        run: |
-          if [ -f build/p1.js ] && [ -f build/p31a.js ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "have=0" >> "$GITHUB_OUTPUT"; fi
-      - name: Import source snapshot (only when repo has no source yet)
-        if: steps.src.outputs.have == '0'
+      - name: Sync source snapshot
         env:
-          SNAPSHOT_URL: https://aka.doubaocdn.com/s/XeoydrQdhh
+          SNAPSHOT_URL: https://aka.doubaocdn.com/s/zoLDaCh2ER
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -o /tmp/source.zip "$SNAPSHOT_URL"
+          curl -fsSL --retry 3 -A "Mozilla/5.0" -o /tmp/source.zip "$SNAPSHOT_URL"
           rm -rf /tmp/src && mkdir -p /tmp/src
           cd /tmp/src && unzip -oq /tmp/source.zip
           rsync -a --exclude '.github/' /tmp/src/ "$GITHUB_WORKSPACE/"
+          echo "build files: $(ls "$GITHUB_WORKSPACE/build" | wc -l)"
       - name: Commit source
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if git diff --cached --quiet; then echo "source unchanged"; else git commit -m "chore: sync source snapshot [skip ci]"; git push origin HEAD:main; fi
+          if git diff --cached --quiet; then echo "source unchanged"; else git commit -m "chore: sync source snapshot (v36b) [skip ci]"; git push origin HEAD:main; fi
       - name: Build single-file HTML
         run: bash build/build.sh
       - name: Package release asset
